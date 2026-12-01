@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Second Brain</title>
+<style>
+  :root{--bg:#0f1115;--panel:#171a21;--card:#1e222b;--line:#2a2f3a;--text:#e6e8ee;--muted:#8b93a7;--accent:#7c9cff;--danger:#ff6b6b}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);display:flex;height:100vh}
+  aside{width:260px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column}
+  aside h1{font-size:18px;margin:18px 18px 8px}
+  #search{margin:8px 14px;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+  #binList{flex:1;overflow:auto;padding:6px}
+  .bin{padding:10px 12px;border-radius:8px;cursor:pointer;display:flex;gap:8px;align-items:center}
+  .bin:hover{background:var(--card)} .bin.active{background:var(--card);outline:1px solid var(--accent)}
+  .dot{width:10px;height:10px;border-radius:50%}
+  main{flex:1;overflow:auto;padding:24px 32px}
+  .crumbs{color:var(--muted);font-size:14px;margin-bottom:6px}
+  .crumbs span{cursor:pointer} .crumbs span:hover{color:var(--accent)}
+  .head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .head h2{margin:0;flex:1}
+  button{background:var(--card);color:var(--text);border:1px solid var(--line);padding:8px 12px;border-radius:8px;cursor:pointer;font-size:14px}
+  button:hover{border-color:var(--accent)} button.primary{background:var(--accent);color:#0b0d12;border:none;font-weight:600}
+  button.danger:hover{border-color:var(--danger);color:var(--danger)}
+  .section{margin-top:26px;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-top:10px}
+  .folder{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;cursor:pointer}
+  .folder:hover{border-color:var(--accent)} .folder .meta{color:var(--muted);font-size:12px;margin-top:6px}
+  .note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:10px}
+  .note textarea{width:100%;min-height:80px;background:transparent;color:var(--text);border:none;resize:vertical;font:inherit;outline:none}
+  .note input.title{width:100%;background:transparent;border:none;color:var(--text);font-size:16px;font-weight:600;outline:none;margin-bottom:6px}
+  .note .row{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;align-items:center}
+  .imgs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+  .imgs img{height:110px;border-radius:8px;cursor:pointer;border:1px solid var(--line)}
+  .empty{color:var(--muted);text-align:center;margin-top:18vh}
+  .result{padding:12px;border-bottom:1px solid var(--line);cursor:pointer} .result:hover{background:var(--card)}
+  .result small{color:var(--muted)}
+  .sync{padding:12px 18px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}
+  .sub{background:linear-gradient(135deg,#1e1b33,#172033);border:1px solid #3a3566;border-radius:12px;padding:18px;margin-top:16px}
+  .sub textarea,.sub input,.sub select{width:100%;background:#0f1115;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}
+  .sub label{display:block;color:var(--muted);font-size:12px;margin:10px 0 4px}
+  .pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;background:#2a2f3a;color:var(--muted)}
+  .pill.run{background:#3a3566;color:#cbbcff;animation:pulse 1.4s infinite} .pill.on{background:#1f3b2f;color:#5ad1a0} .pill.err{background:#3b1f24;color:var(--danger)}
+  @keyframes pulse{50%{opacity:.5}}
+  .bin.subc{background:linear-gradient(90deg,#231f3d,transparent)}
+  details summary{cursor:pointer;color:var(--muted);font-size:13px}
+  .over{outline:2px dashed var(--accent)!important;outline-offset:2px}
+  .bin[draggable]{cursor:grab}
+  .fhead{display:flex;gap:6px;align-items:flex-start}.fhead .nm{flex:1;word-break:break-word}
+  .acts span{cursor:pointer;padding:0 3px;opacity:.35}.acts span:hover,.acts span.on{opacity:1}
+  .folder.pinned{border-color:#8a7a3a;background:#232118}
+  .handle{cursor:grab;color:var(--muted);float:right;padding:0 4px;user-select:none}
+  .modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:50}
+  .modal .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;width:min(440px,92vw)}
+  .modal select{width:100%;padding:10px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px}
+  #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--accent);color:#0b0d12;padding:10px 16px;border-radius:8px;font-weight:600;display:none;z-index:60}
+  #calBubble{position:fixed;right:22px;bottom:22px;width:58px;height:62px;background:#fff;border-radius:12px;box-shadow:0 6px 24px #0008;cursor:pointer;overflow:visible;z-index:40;text-align:center;transition:transform .15s}
+  #calBubble:hover{transform:scale(1.08)}
+  .cb-top{background:#ff5a5a;color:#fff;font-size:11px;font-weight:700;letter-spacing:.08em;padding:3px 0;border-radius:12px 12px 0 0}
+  .cb-day{color:#1a1a1a;font-size:26px;font-weight:700;line-height:38px}
+  #cbBadge{position:absolute;top:-7px;right:-7px;background:var(--accent);color:#0b0d12;font-size:11px;font-weight:700;border-radius:99px;padding:2px 6px;display:none}
+  .calwrap{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}
+  .calcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .cgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px}
+  .wk{color:var(--muted);font-size:12px;text-align:center;padding:4px 0}
+  .cday{min-height:78px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px;cursor:pointer;overflow:hidden}
+  .cday:hover{border-color:var(--accent)}.cday.blank{background:none;border:none;cursor:default}
+  .cday.today .num{background:#ff5a5a;color:#fff;border-radius:99px;display:inline-block;padding:0 6px}
+  .cday.sel{outline:2px solid var(--accent)}
+  .num{font-size:12px;font-weight:600}
+  .chip{font-size:11px;background:#2a3150;border-radius:4px;padding:1px 4px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chip.done{opacity:.4;text-decoration:line-through}.more{font-size:10px;color:var(--muted);margin-top:2px}
+  .rem{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line);cursor:pointer}
+  .rem span{flex:1}.rem small{color:var(--muted)}.rem.done span{text-decoration:line-through;opacity:.5}
+  .rem button{padding:0 6px;border:none;background:none;color:var(--muted)}
+  .rgroup{margin-top:14px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+  .rgroup.od{color:var(--danger)}
+  .evform{display:flex;gap:6px;margin-top:10px}.evform input{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px}
+</style>
+</head>
+<body>
+<aside>
+  <h1>🧠 Second Brain</h1>
+  <input id="search" placeholder="Search everything…">
+  <div style="padding:0 14px 8px"><button class="primary" style="width:100%" onclick="newBin()">+ New compartment</button></div>
+  <div id="binList"></div>
+  <div class="sync" id="sync" title="Click to sync now">Saved on this device</div>
+  <div style="padding:0 14px 12px"><button style="width:100%" onclick="signOut()">Sign out</button></div>
+</aside>
+<main id="main"></main>
+<div id="calBubble" onclick="openCal()" title="Planner & reminders"><div class="cb-top" id="cbMon"></div><div class="cb-day" id="cbDay"></div><span id="cbBadge"></span></div>
+<div id="toast"></div>
+<input type="file" id="imgInput" accept="image/*" multiple hidden>
+
+<div class="modal" id="loginBox" style="display:none"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL='https://uibbzrafbokvbqwzcsgv.supabase.co';
+const SUPABASE_KEY='sb_publishable_ZgrRxov4JsizfbUOX4-AeA_rb3p1WYJ';
+const sb=window.supabase?supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;
+let user=null;
+if(sb)sb.auth.onAuthStateChange((_ev,sess)=>{user=sess&&sess.user||null;gate()});
+</script>
+<script>
+const KEY='secondBrain.v1';
+const COLORS=['#7c9cff','#5ad1a0','#ffb35c','#ff7aa8','#b48cff','#5cc8ff'];
+let db=JSON.parse(localStorage.getItem(KEY)||'{"nodes":{}}');
+let migrated=false,pending=null;
+// node: {id,type:'bin'|'folder'|'note',parent,name,color,body,images[],created,updated}
+const SUB='subconscious';
+if(!db.nodes[SUB])db.nodes[SUB]={id:SUB,type:'bin',parent:null,name:'🌀 Subconscious',color:'#b48cff',created:0,updated:Date.now(),locked:true};
+db.events=db.events||{};db.settings=db.settings||{apiKey:'',model:'claude-sonnet-4-5'};
+let path=[]; // ids from bin to current folder
+const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+const now=()=>Date.now();
+const kids=(pid,type)=>Object.values(db.nodes).filter(n=>n.parent===pid&&(!type||n.type===type)).sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)||(a.order??a.created)-(b.order??b.created));
+const esc=s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function save(){db.settings=db.settings||{};
+  try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}
+  const el=document.getElementById('sync');
+  if(user&&sb){el.textContent='Saving…';el.onclick=pushDB;clearTimeout(pending);pending=setTimeout(pushDB,1200)}
+  else el.textContent='Saved on this device · sign in to sync'}
+function countDeep(id){return kids(id).reduce((s,n)=>s+1+countDeep(n.id),0)}
+function ancestors(id){const a=[];let n=db.nodes[id];while(n){a.unshift(n.id);n=db.nodes[n.parent]}return a}
+
+function newBin(){const name=prompt('Compartment name (e.g. Gym Progress):');if(!name)return;
+  const id=uid();db.nodes[id]={id,type:'bin',parent:null,name,color:COLORS[Object.values(db.nodes).filter(n=>n.type==='bin').length%COLORS.length],created:now(),updated:now()};save();path=[id];render()}
+function newFolder(){const name=prompt('Folder name:');if(!name)return;const id=uid();
+  db.nodes[id]={id,type:'folder',parent:path.at(-1),name,created:now(),updated:now()};save();render()}
+function newNote(){const id=uid();db.nodes[id]={id,type:'note',parent:path.at(-1),name:'',body:'',images:[],created:now(),updated:now()};save();render();
+  setTimeout(()=>document.querySelector(`[data-title="${id}"]`)?.focus(),0)}
+function rename(){const n=db.nodes[path.at(-1)];if(n.locked)return alert('Subconscious can\'t be renamed.');const name=prompt('Rename:',n.name);if(name){n.name=name;n.updated=now();save();render()}}
+function del(id){const n=db.nodes[id];if(n.locked)return alert('Subconscious is built in and can\'t be deleted.');const c=countDeep(id);
+  if(!confirm(`Delete "${n.name||'Untitled note'}"${c?` and ${c} item(s) inside`:''}?`))return;
+  (function rm(x){kids(x).forEach(k=>rm(k.id));delete db.nodes[x]})(id);
+  if(path.includes(id))path=path.slice(0,path.indexOf(id));save();render()}
+function editNote(id,field,val){const n=db.nodes[id];n[field]=val;n.updated=now();save();
+  const t=document.querySelector(`[data-time="${id}"]`);if(t)t.textContent='Edited '+new Date(n.updated).toLocaleString()}
+let imgTarget=null;
+function addImg(id){imgTarget=id;document.getElementById('imgInput').click()}
+document.getElementById('imgInput').onchange=e=>{[...e.target.files].forEach(f=>{const r=new FileReader();
+  r.onload=()=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');const s=Math.min(1,900/img.width);
+    c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    db.nodes[imgTarget].images.push(c.toDataURL('image/jpeg',.75));db.nodes[imgTarget].updated=now();save();render()};img.src=r.result};r.readAsDataURL(f)});e.target.value=''}
+function rmImg(id,i){if(confirm('Remove this image?')){db.nodes[id].images.splice(i,1);save();render()}}
+function go(i){path=path.slice(0,i+1);render()}
+function open(id){path=ancestors(id);document.getElementById('search').value='';render()}
+
+function renderSidebar(){document.getElementById('binList').innerHTML=kids(null,'bin').map(b=>
+  `<div class="bin ${b.id===SUB?'subc':''} ${path[0]===b.id?'active':''}" draggable="true" ondragstart="dragStart(event,'${b.id}')" ondragover="dragOver(event)" ondragleave="this.classList.remove('over')" ondrop="dropOn(event,'${b.id}')" onclick="path=['${b.id}'];render()"><span class="dot" style="background:${b.color}"></span>${esc(b.name)}<span style="margin-left:auto;color:var(--muted);font-size:12px">${countDeep(b.id)}</span></div>`).join('')+
+  `<div class="bin ${path[0]==='__cal'?'active':''}" onclick="openCal()">📅 Planner & reminders</div>`}
+
+function render(){renderSidebar();updateBubble();
+  if(!user){if(sb)mountLogin();return}updateBubble();const m=document.getElementById('main');const q=document.getElementById('search').value.trim().toLowerCase();
+  if(q)return renderSearch(q);
+  if(path[0]==='__cal')return renderCal();
+  if(!path.length){m.innerHTML=`<div class="empty"><h2>Your second brain is empty-headed</h2><p>Create a compartment to start — like “Gym Progress”, “Business Ideas”, or “Reading”.</p><button class="primary" onclick="newBin()">+ New compartment</button></div>`;return}
+  const cur=db.nodes[path.at(-1)];if(cur.id===SUB)return renderSub();const folders=kids(cur.id,'folder');const notes=kids(cur.id,'note');
+  m.innerHTML=`<div class="crumbs">${path.map((id,i)=>`<span onclick="go(${i})" ondragover="dragOver(event)" ondragleave="this.classList.remove('over')" ondrop="dropOn(event,'${id}')">${esc(db.nodes[id].name)}</span>`).join(' / ')}</div>
+  <div class="head"><h2>${esc(cur.name)}</h2>
+   <button class="primary" onclick="newFolder()">+ Folder</button><button onclick="newNote()">+ Note</button>
+   <button onclick="rename()">Rename</button>${cur.locked?'':`<button class="danger" onclick="del('${cur.id}')">Delete</button>`}</div>${cur.research?researchHeader(cur):''}
+  <div class="section">Folders <span style="text-transform:none;letter-spacing:0">· drag onto a folder, a compartment or the path above to move</span></div>
+  ${folders.length?`<div class="grid">${folders.map(f=>`<div class="folder ${f.pinned?'pinned':''}" draggable="true" ondragstart="dragStart(event,'${f.id}')" ondragover="dragOver(event)" ondragleave="this.classList.remove('over')" ondrop="dropOn(event,'${f.id}')" onclick="path.push('${f.id}');render()"><div class="fhead"><span class="nm">📁 ${esc(f.name)}</span><span class="acts"><span class="${f.pinned?'on':''}" title="${f.pinned?'Unpin':'Pin to top'}" onclick="event.stopPropagation();pin('${f.id}')">📌</span><span title="Copy to…" onclick="event.stopPropagation();copyTo('${f.id}')">⧉</span></span></div><div class="meta">${countDeep(f.id)} items · ${new Date(f.updated).toLocaleDateString()}</div></div>`).join('')}</div>`:'<p style="color:var(--muted)">No folders yet.</p>'}
+  <div class="section">Notes</div>
+  ${notes.length?notes.slice().reverse().map(n=>`<div class="note"><span class="handle" draggable="true" ondragstart="dragStart(event,'${n.id}')" title="Drag to move this note">⠿</span>
+    <input class="title" data-title="${n.id}" placeholder="Untitled note" value="${esc(n.name)}" oninput="editNote('${n.id}','name',this.value)">
+    <textarea placeholder="Write a thought, log progress, paste a link…" oninput="editNote('${n.id}','body',this.value)">${esc(n.body)}</textarea>
+    <div class="imgs">${n.images.map((src,i)=>`<img src="${src}" title="Click to remove" onclick="rmImg('${n.id}',${i})">`).join('')}</div>
+    <div class="row"><span data-time="${n.id}">Edited ${new Date(n.updated).toLocaleString()}</span>
+    <span><button onclick="copyTo('${n.id}')">⧉ Copy to…</button> <button onclick="addImg('${n.id}')">📷 Add photo</button> <button class="danger" onclick="del('${n.id}')">Delete</button></span></div></div>`).join(''):'<p style="color:var(--muted)">No notes yet.</p>'}`}
+
+function renderSearch(q){const hits=Object.values(db.nodes).filter(n=>(n.name+' '+(n.body||'')).toLowerCase().includes(q));
+  document.getElementById('main').innerHTML=`<h2>Search: “${esc(q)}”</h2>${hits.length?hits.map(n=>{const tgt=n.type==='note'?n.parent:n.id;
+    return `<div class="result" onclick="open('${tgt}')">${n.type==='bin'?'🗂️':n.type==='folder'?'📁':'📝'} ${esc(n.name||'Untitled note')}<br><small>${ancestors(n.id).slice(0,-1).map(i=>esc(db.nodes[i].name)).join(' / ')||'Compartment'}</small></div>`}).join(''):'<p style="color:var(--muted)">Nothing found.</p>'}`}
+
+// ================= SUBCONSCIOUS =================
+const FREQ={once:0,hourly:3600e3,daily:86400e3,weekly:604800e3};
+const FREQ_LABEL={once:'One-time',hourly:'Every hour',daily:'Every day',weekly:'Every week'};
+const running=new Set();
+function statusPill(r,id){if(running.has(id))return '<span class="pill run">Researching…</span>';
+  if(r.error)return `<span class="pill err" title="${esc(r.error)}">Error</span>`;
+  if(r.paused)return '<span class="pill">Paused</span>';
+  if(r.freq!=='once')return `<span class="pill on">Next: ${new Date(r.nextRun).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span>`;
+  return r.runs?'<span class="pill">Done</span>':'<span class="pill">Queued</span>'}
+
+function renderSub(){const m=document.getElementById('main');const st=db.settings;
+  const projects=kids(SUB,'folder').filter(f=>f.research).reverse();const lab=kids(SUB,'folder').find(f=>f.idealab);
+  m.innerHTML=`<div class="crumbs">🌀 Subconscious</div><div class="head"><h2>🌀 Subconscious</h2></div>
+  <p style="color:var(--muted);margin-top:6px">Drop an interest here and your AI researcher keeps working on it. Every finished round is saved as a note inside that project.</p>
+  <div class="sub"><b>Start a new research thread</b>
+    <label>What are you curious about?</label>
+    <textarea id="rPrompt" rows="3" placeholder="e.g. The best evidence-based hypertrophy programs for someone training 4 days a week"></textarea>
+    <div style="display:flex;gap:10px"><div style="flex:1"><label>How often should it dig deeper?</label>
+      <select id="rFreq">${Object.keys(FREQ).map(k=>`<option value="${k}" ${k==='daily'?'selected':''}>${FREQ_LABEL[k]}</option>`).join('')}</select></div>
+      <div style="flex:1"><label>Focus</label><select id="rMode"><option value="research">Research & summarise</option><option value="ideas">Generate ideas</option><option value="critique">Evaluate / poke holes</option></select></div></div>
+    <label>Read my notes from (optional) — tailors the research to your actual progress</label><select id="rCtx">${ctxOptions('')}</select>
+    <div style="margin-top:12px"><button class="primary" onclick="startResearch()">Start researching</button></div>
+  </div>
+  <div class="sub"><b>💡 Idea Lab</b><p style="color:var(--muted);margin:6px 0 10px">Reads all your research threads and the names of your compartments, folders and notes, then suggests new ideas that connect them.</p>
+    <button class="primary" onclick="generateIdeas()" ${running.has('idealab')?'disabled':''}>${running.has('idealab')?'Thinking…':'Generate new ideas'}</button>
+    ${lab?`<button onclick="open('${lab.id}')">Open Idea Lab (${kids(lab.id,'note').length})</button>`:''}</div>
+  <div class="section">Research threads</div>
+  ${projects.length?`<div class="grid">${projects.map(p=>`<div class="folder" onclick="path.push('${p.id}');render()">🔬 ${esc(p.name)}<div class="meta">${FREQ_LABEL[p.research.freq]} · ${p.research.runs||0} round(s)</div><div style="margin-top:8px">${statusPill(p.research,p.id)}</div></div>`).join('')}</div>`:'<p style="color:var(--muted)">No threads yet. Start one above.</p>'}
+  <div class="sub"><details ${st.apiKey?'':'open'}><summary>⚙️ AI settings ${st.apiKey?'(connected)':'— add a key to turn the researcher on'}</summary>
+    <label>Anthropic API key (stored only in this browser)</label><input type="password" id="apiKey" value="${esc(st.apiKey)}" placeholder="sk-ant-…">
+    <label>Model</label><input id="model" value="${esc(st.model)}">
+    <div style="margin-top:10px"><button onclick="db.settings.apiKey=apiKey.value.trim();db.settings.model=model.value.trim();save();render()">Save settings</button></div></details></div>`}
+
+function researchHeader(f){const r=f.research;return `<div class="sub"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
+  <div><span class="pill">${r.mode}</span> <span class="pill">${FREQ_LABEL[r.freq]}</span> ${statusPill(r,f.id)}</div>
+  <div><button onclick="runResearch('${f.id}')" ${running.has(f.id)?'disabled':''}>Run a round now</button>
+  ${r.freq!=='once'?`<button onclick="togglePause('${f.id}')">${r.paused?'Resume':'Pause'}</button>`:''}</div></div>
+  <label style="margin-top:12px">Reads notes from</label><select onchange="setCtx('${f.id}',this.value)">${ctxOptions(r.contextId)}</select>
+  <p style="margin:12px 0 0"><b>Brief:</b> ${esc(r.prompt)}</p>${r.error?`<p style="color:var(--danger);font-size:13px">${esc(r.error)}</p>`:''}</div>`}
+
+function startResearch(){const p=rPrompt.value.trim();if(!p)return;const id=uid();
+  db.nodes[id]={id,type:'folder',parent:SUB,name:p.length>48?p.slice(0,48)+'…':p,created:now(),updated:now(),
+    research:{prompt:p,freq:rFreq.value,mode:rMode.value,contextId:rCtx.value||null,runs:0,nextRun:now(),paused:false}};save();render();runResearch(id)}
+function togglePause(id){const r=db.nodes[id].research;r.paused=!r.paused;if(!r.paused)r.nextRun=now();save();render()}
+
+async function callAI(system,user){const st=db.settings;if(!st.apiKey)throw new Error('Add your API key in Subconscious → AI settings.');
+  const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':st.apiKey,
+    'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:st.model,max_tokens:3000,system,messages:[{role:'user',content:user}],
+      tools:[{type:'web_search_20250305',name:'web_search',max_uses:5}]})});
+  const j=await res.json();if(!res.ok)throw new Error(j.error?.message||('HTTP '+res.status));
+  return j.content.filter(c=>c.type==='text').map(c=>c.text).join('').trim()}
+
+const MODE_TXT={research:'Research this topic using the web. Summarise the most useful, current findings with sources.',
+  ideas:'Generate fresh, specific, actionable ideas around this interest. Explain why each is promising.',
+  critique:'Critically evaluate this idea or project: strengths, weaknesses, risks, competitors or counter-evidence, and how to improve it.'};
+async function runResearch(id){const f=db.nodes[id];if(!f||running.has(id))return;running.add(id);render();
+  const prev=kids(id,'note').slice(-3).map(n=>`## ${n.name}\n${n.body.slice(0,1500)}`).join('\n\n');
+  const ctx=contextFor(f);
+  try{const out=await callAI(`You are the user's personal researcher inside their "second brain" notes app. ${MODE_TXT[f.research.mode]} Write in plain text with short headings and bullet points (no markdown tables). End with a section "Where to dig next" listing 3 follow-up angles.`,
+      `${ctx}Brief: ${f.research.prompt}\n\n${prev?'Earlier rounds (do NOT repeat these; go deeper, find new angles or newer info):\n'+prev:'This is the first round.'}`);
+    const r=f.research;r.runs++;r.lastRun=now();r.error=null;
+    const nid=uid();db.nodes[nid]={id:nid,type:'note',parent:id,name:`Round ${r.runs} — ${new Date().toLocaleDateString()}`,body:out,images:[],created:now(),updated:now()};
+    r.nextRun=r.freq==='once'?Infinity:now()+FREQ[r.freq];
+  }catch(e){f.research.error=e.message;f.research.nextRun=now()+15*60e3}
+  running.delete(id);save();render()}
+
+async function generateIdeas(){if(running.has('idealab'))return;running.add('idealab');render();
+  const threads=kids(SUB,'folder').filter(f=>f.research).map(f=>`- ${f.research.prompt}`).join('\n')||'(none)';
+  const map=Object.values(db.nodes).filter(n=>n.type!=='note'&&n.id!==SUB&&!n.research&&!n.idealab).map(n=>'- '+ancestors(n.id).map(i=>db.nodes[i].name).join(' / ')).join('\n')||'(none)';
+  const notes=Object.values(db.nodes).filter(n=>n.type==='note'&&n.name&&!db.nodes[n.parent]?.research&&!db.nodes[n.parent]?.idealab).map(n=>'- '+n.name).slice(0,60).join('\n');
+  try{const out=await callAI(`You are an idea generator for the user's second brain. Find surprising connections between their interests and propose 5-7 concrete new ideas or projects. For each: a title, a 2-3 sentence pitch, which of their interests it connects, and a first step they could take this week. Plain text, no tables.`,
+      `Research interests:\n${threads}\n\nCompartments and folders:\n${map}\n\nNote titles:\n${notes||'(none)'}`);
+    let lab=kids(SUB,'folder').find(f=>f.idealab);
+    if(!lab){const lid=uid();lab=db.nodes[lid]={id:lid,type:'folder',parent:SUB,name:'💡 Idea Lab',idealab:true,created:now(),updated:now()}}
+    const nid=uid();db.nodes[nid]={id:nid,type:'note',parent:lab.id,name:'Ideas — '+new Date().toLocaleString(),body:out,images:[],created:now(),updated:now()};
+  }catch(e){alert('Idea Lab: '+e.message)}
+  running.delete('idealab');save();render()}
+
+// background scheduler: checks every minute, catches up on missed rounds when the app is reopened
+function tick(){Object.values(db.nodes).forEach(n=>{const r=n.research;if(r&&!r.paused&&r.freq!=='once'&&r.nextRun<=now()&&db.settings.apiKey)runResearch(n.id)})}
+setInterval(tick,60e3);setTimeout(tick,2000);
+
+// ================= LINKED NOTES =================
+function ctxOptions(sel){const opts=Object.values(db.nodes).filter(n=>n.type!=='note'&&ancestors(n.id)[0]!==SUB)
+  .map(n=>({id:n.id,label:ancestors(n.id).map(i=>db.nodes[i].name).join(' / ')})).sort((a,b)=>a.label.localeCompare(b.label));
+  return `<option value="">Nothing — general research</option>`+opts.map(o=>`<option value="${o.id}" ${o.id===sel?'selected':''}>${esc(o.label)}</option>`).join('')}
+function setCtx(id,v){db.nodes[id].research.contextId=v||null;save();toast(v?'Linked to '+db.nodes[v].name:'Unlinked')}
+function notesUnder(id){const out=[];(function walk(x,trail){kids(x).forEach(n=>{if(n.type==='note'){if(n.name||n.body)out.push(`[${trail}] ${n.name||'Untitled'} (edited ${new Date(n.updated).toLocaleDateString()}):\n${n.body||''}`)}else walk(n.id,trail+' / '+n.name)})})(id,db.nodes[id].name);return out}
+function contextFor(f){const c=f.research.contextId&&db.nodes[f.research.contextId];if(!c)return '';
+  let txt=notesUnder(c.id).join('\n\n');if(txt.length>8000)txt=txt.slice(-8000);
+  return `The user linked this thread to their "${c.name}" notes. Tailor everything to their actual situation and progress and reference specifics from these notes:\n${txt||'(no notes written yet)'}\n\n---\n\n`}
+
+// ================= PIN / DRAG / COPY =================
+function toast(t){const el=document.getElementById('toast');el.textContent=t;el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display='none',2200)}
+function pin(id){const n=db.nodes[id];n.pinned=!n.pinned;save();render()}
+let dragId=null;
+function dragStart(e,id){dragId=id;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',id);e.stopPropagation()}
+function dragOver(e){if(!dragId)return;e.preventDefault();e.currentTarget.classList.add('over')}
+function dropOn(e,tid){e.preventDefault();e.stopPropagation();e.currentTarget.classList.remove('over');
+  const src=db.nodes[dragId];dragId=null;const t=db.nodes[tid];if(!src||!t||src.id===tid)return;
+  if(src.type==='bin'){if(t.type!=='bin')return;const full=kids(null,'bin');const ti=full.findIndex(b=>b.id===tid);
+    const list=full.filter(b=>b.id!==src.id);list.splice(ti,0,src);list.forEach((b,k)=>b.order=k)}
+  else{if(t.type==='note')return;if(ancestors(tid).includes(src.id))return toast("Can't move a folder inside itself");
+    if(src.parent===tid)return;src.parent=tid;src.order=now();src.updated=now();toast('Moved to '+t.name)}
+  save();if(path.length&&path[0]!=='__cal'&&db.nodes[path.at(-1)])path=ancestors(path.at(-1));render()}
+function clone(id,parent){const c=JSON.parse(JSON.stringify(db.nodes[id]));const nid=uid();
+  Object.assign(c,{id:nid,parent,created:now(),order:now(),updated:now(),pinned:false});delete c.locked;delete c.idealab;delete c.research;
+  const children=kids(id);db.nodes[nid]=c;children.forEach(k=>clone(k.id,nid));return nid}
+function copyTo(id){const n=db.nodes[id];
+  const opts=Object.values(db.nodes).filter(x=>x.type!=='note'&&x.id!==id&&!ancestors(x.id).includes(id))
+    .map(x=>({id:x.id,label:ancestors(x.id).map(i=>db.nodes[i].name).join(' / ')})).sort((a,b)=>a.label.localeCompare(b.label));
+  const m=document.createElement('div');m.className='modal';m.onclick=e=>{if(e.target===m)m.remove()};
+  m.innerHTML=`<div class="box"><h3 style="margin-top:0">Copy “${esc(n.name||'Untitled note')}” to…</h3>
+    <p style="color:var(--muted);font-size:13px">${n.type==='folder'?'Copies the folder with everything inside it. The original stays where it is.':'Makes a copy of this note. The original stays where it is.'}</p>
+    <select id="copyDest">${opts.map(o=>`<option value="${o.id}">${esc(o.label)}</option>`).join('')}</select>
+    <div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end"><button onclick="this.closest('.modal').remove()">Cancel</button><button class="primary" id="copyGo">Copy</button></div></div>`;
+  document.body.appendChild(m);m.querySelector('#copyGo').onclick=()=>{const d=m.querySelector('#copyDest').value;clone(id,d);save();m.remove();render();toast('Copied to '+db.nodes[d].name)}}
+
+// ================= PLANNER & REMINDERS =================
+const dk=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+let calMonth=(()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),1)})();let calSel=dk(new Date());
+function openCal(){path=['__cal'];document.getElementById('search').value='';render()}
+function evs(k){return (db.events[k]||[]).slice().sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'))}
+function allOpen(){return Object.keys(db.events).sort().flatMap(k=>evs(k).filter(e=>!e.done).map(e=>({...e,k})))}
+function updateBubble(){const d=new Date(),today=dk(d);
+  document.getElementById('cbMon').textContent=d.toLocaleString([], {month:'short'}).toUpperCase();
+  document.getElementById('cbDay').textContent=d.getDate();
+  const due=allOpen().filter(e=>e.k<=today).length;const b=document.getElementById('cbBadge');
+  b.style.display=due?'block':'none';b.textContent=due;b.title=due+' reminder(s) due'}
+function addEvent(){const t=document.getElementById('evText').value.trim();if(!t)return;
+  (db.events[calSel]=db.events[calSel]||[]).push({id:uid(),text:t,time:document.getElementById('evTime').value,done:false});save();render();
+  setTimeout(()=>document.getElementById('evText')?.focus(),0)}
+function toggleEv(k,id){const e=db.events[k].find(x=>x.id===id);e.done=!e.done;save();render()}
+function delEv(k,id){db.events[k]=db.events[k].filter(e=>e.id!==id);if(!db.events[k].length)delete db.events[k];save();render()}
+function fmtDay(k){const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})}
+function fmtTime(t){if(!t)return '';const [h,m]=t.split(':').map(Number);return new Date(2000,0,1,h,m).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}
+function remItem(e,showDate){return `<label class="rem ${e.done?'done':''}"><input type="checkbox" ${e.done?'checked':''} onchange="toggleEv('${e.k}','${e.id}')">
+  <span>${showDate?`<small>${fmtDay(e.k)}${e.time?' · '+fmtTime(e.time):''}</small><br>`:(e.time?`<small>${fmtTime(e.time)}</small> `:'')}${esc(e.text)}</span>
+  <button title="Delete" onclick="event.preventDefault();delEv('${e.k}','${e.id}')">✕</button></label>`}
+function shiftMonth(n){calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+n,1);render()}
+function goToday(){const d=new Date();calMonth=new Date(d.getFullYear(),d.getMonth(),1);calSel=dk(d);render()}
+function renderCal(){const today=dk(new Date());const y=calMonth.getFullYear(),mo=calMonth.getMonth();
+  const first=new Date(y,mo,1).getDay(),days=new Date(y,mo+1,0).getDate();
+  let cells=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(w=>`<div class="wk">${w}</div>`).join('');
+  for(let i=0;i<first;i++)cells+='<div class="cday blank"></div>';
+  for(let d=1;d<=days;d++){const k=dk(new Date(y,mo,d));const e=evs(k);
+    cells+=`<div class="cday ${k===today?'today':''} ${k===calSel?'sel':''}" onclick="calSel='${k}';render()"><div class="num">${d}</div>${e.slice(0,2).map(x=>`<div class="chip ${x.done?'done':''}">${x.time?fmtTime(x.time)+' ':''}${esc(x.text)}</div>`).join('')}${e.length>2?`<div class="more">+${e.length-2} more</div>`:''}</div>`}
+  const open=allOpen();
+  const groups=[['Overdue',open.filter(e=>e.k<today),'od'],['Today',open.filter(e=>e.k===today),''],['Upcoming',open.filter(e=>e.k>today),'']].filter(g=>g[1].length);
+  const dayList=evs(calSel).map(e=>({...e,k:calSel}));
+  document.getElementById('main').innerHTML=`<div class="crumbs">📅 Planner</div><div class="head"><h2>Planner & reminders</h2>
+    <button onclick="goToday()">Today</button></div>
+  <div class="calwrap"><div class="calcard" style="flex:2;min-width:420px">
+    <div style="display:flex;align-items:center;gap:8px"><button onclick="shiftMonth(-1)">‹</button><h3 style="margin:0;flex:1;text-align:center">${calMonth.toLocaleString([], {month:'long',year:'numeric'})}</h3><button onclick="shiftMonth(1)">›</button></div>
+    <div class="cgrid">${cells}</div></div>
+  <div style="flex:1;min-width:280px;display:flex;flex-direction:column;gap:18px">
+    <div class="calcard"><b>${fmtDay(calSel)}${calSel===today?' · Today':''}</b>
+      ${dayList.length?dayList.map(e=>remItem(e,false)).join(''):'<p style="color:var(--muted);font-size:13px">Nothing planned. Anything you add here also shows up in your reminders.</p>'}
+      <div class="evform"><input id="evTime" type="time" style="width:110px"><input id="evText" style="flex:1" placeholder="Add a plan or reminder…" onkeydown="if(event.key==='Enter')addEvent()"><button class="primary" onclick="addEvent()">Add</button></div></div>
+    <div class="calcard"><b>✅ Reminders</b>
+      ${groups.length?groups.map(([t,list,c])=>`<div class="rgroup ${c}">${t} (${list.length})</div>${list.map(e=>remItem(e,true)).join('')}`).join(''):'<p style="color:var(--muted);font-size:13px">All clear. Add something to any day on the calendar and it lands here.</p>'}</div>
+  </div></div>`}
+setInterval(updateBubble,60e3);
+// ================= CLOUD SYNC & LOGIN =================
+function mountLogin(){const box=document.getElementById('loginBox');if(!box||box.style.display==='flex')return;
+  document.getElementById('search').style.display='none';
+  box.style.display='flex';
+  box.innerHTML=`<div class="box"><h3 style="margin-top:0">Sign in to sync your second brain</h3>
+  <label>Email</label><input id="li_email" type="email" placeholder="you@example.com">
+  <label>Password</label><input id="li_pass" type="password" placeholder="at least 6 characters">
+  <div style="margin-top:14px;display:flex;gap:8px"><button class="primary" onclick="doAuth('in')">Sign in</button>
+  <button onclick="doAuth('up')">Create account</button></div>
+  <p id="li_msg" style="color:var(--muted);font-size:13px;min-height:18px"></p></div>`;
+  document.getElementById('loginBox').style.display='flex'}
+function gate(){const box=document.getElementById('loginBox');
+  if(!sb){if(box){box.style.display='flex';box.innerHTML='<div class="box"><b>Could not load Supabase</b><p style="color:var(--muted);font-size:13px">The library needs an internet connection. Reload the page when you are online.</p></div>'};return}
+  if(user){migrated=false;if(box)box.style.display='none';document.getElementById('search').style.display='';loadCloud()}
+  else{mountLogin()}}
+async function doAuth(what){const email=document.getElementById('li_email').value.trim(),pass=document.getElementById('li_pass').value;
+  if(!email||!pass)return document.getElementById('li_msg').textContent='Enter an email and a password.';
+  const msg=document.getElementById('li_msg');msg.textContent='Working…';
+  const fn=what==='in'?sb.auth.signInWithPassword({email,password:pass}):sb.auth.signUp({email,password:pass});
+  const{data,error}=await fn;
+  if(error)return msg.textContent=error.message;
+  if(what==='up'&&!data.session)return msg.textContent='Account made. Check your email to confirm it, then sign in.'}
+async function loadCloud(){if(migrated||!user||!sb)return;migrated=true;
+  const el=document.getElementById('sync');el.textContent='Loading from cloud…';el.onclick=pushDB;
+  const{data,error}=await sb.from('brains').select('data').eq('user_id',user.id).maybeSingle();
+  if(error){el.textContent='⚠ '+error.message;toast('Cloud load failed: '+error.message);return}
+  if(data&&data.data&&data.data.nodes&&Object.keys(data.data.nodes).length){db=data.data}
+  else{const old=JSON.parse(localStorage.getItem(KEY)||'null');
+    if(old&&old.nodes&&Object.keys(old.nodes).length){db=old;await pushDB();toast('Uploaded what was on this device')}}
+  render()}
+async function pushDB(){if(!user||!sb)return;const el=document.getElementById('sync');
+  el.textContent='Saving…';el.onclick=pushDB;
+  const{error}=await sb.from('brains').upsert({user_id:user.id,data:db,updated_at:new Date().toISOString()});
+  el.textContent=error?'⚠ '+error.message:'☁ Synced '+new Date().toLocaleTimeString()}
+async function signOut(){try{await sb.auth.signOut()}catch(e){}user=null;migrated=false;
+  localStorage.removeItem(KEY);db={nodes:{}};render();gate()}
+
+document.getElementById('search').oninput=render;
+path=[SUB];render();gate();
+</script>
+</body>
+</html>
